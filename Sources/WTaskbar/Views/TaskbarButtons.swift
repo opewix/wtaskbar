@@ -184,8 +184,12 @@ final class LanguageButton: HoverButton {
 
     override init(frame: NSRect) {
         super.init(frame: frame)
+        // Доставка сразу: панель почти никогда не бывает активной программой, а неактивной
+        // AppKit придерживает межпроцессные уведомления до следующей активации — индикатор
+        // показывал раскладку, выбранную до последнего щелчка по панели.
         DistributedNotificationCenter.default().addObserver(
-            self, selector: #selector(sourceChanged), name: InputSource.changed, object: nil)
+            self, selector: #selector(sourceChanged), name: InputSource.changed, object: nil,
+            suspensionBehavior: .deliverImmediately)
         onClick = { [weak self] in self?.showMenu() }
     }
 
