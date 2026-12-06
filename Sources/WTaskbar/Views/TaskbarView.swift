@@ -1,8 +1,10 @@
 import AppKit
 
 /// Раскладка панели слева направо: «Пуск», поиск, «Представление задач», программы —
-/// и справа область уведомлений: громкость, раскладка, часы, «Свернуть все окна».
+/// и справа область уведомлений: громкость, раскладка, часы; «Свернуть все окна» — у выбранного края.
 final class TaskbarView: NSView {
+    private static let desktopButtonGap: CGFloat = 4
+
     private let screen: NSScreen
     private let startButton = StartButton()
     private let searchBox = SearchBoxButton()
@@ -27,6 +29,23 @@ final class TaskbarView: NSView {
 
     /// Главная панель — на экране со строкой меню.
     private var isMain: Bool { screen == NSScreen.screens.first }
+    private var desktopButtonWidth: CGFloat { CGFloat(Settings.desktopButtonWidth) }
+
+    private var desktopButtonOnLeft: Bool {
+        switch Settings.desktopButtonPosition {
+        case .left:
+            return true
+        case .right:
+            return false
+        case .displayLayout:
+            let screens = NSScreen.screens
+            guard screens.count > 1 else { return false }
+            let minX = screens.map(\.frame.minX).min() ?? screen.frame.minX
+            let maxX = screens.map(\.frame.maxX).max() ?? screen.frame.maxX
+            // Сторона кнопки определяется положением панели относительно общей ширины дисплеев.
+            return screen.frame.midX < (minX + maxX) / 2
+        }
+    }
 
     init(screen: NSScreen) {
         self.screen = screen
@@ -125,8 +144,10 @@ final class TaskbarView: NSView {
         searchBox.isHidden = !skin.isModern || Settings.search != .box || small
         searchIcon.isHidden = !skin.isModern || !(Settings.search == .icon || (Settings.search == .box && small))
         taskViewButton.isHidden = !skin.isModern || !Settings.showTaskView
+        startButton.isHidden = !Settings.showStartButton
         languageButton.isHidden = !Settings.showLanguage
         volumeButton.isHidden = !Settings.showVolume
+        clockButton.isHidden = !Settings.showClock
         desktopButton.isHidden = !Settings.showDesktopButton
         subviews.forEach { $0.needsDisplay = true }
         needsDisplay = true
@@ -177,7 +198,12 @@ final class TaskbarView: NSView {
     /// Место между левыми кнопками и областью уведомлений.
     private func taskArea() -> (x: CGFloat, width: CGFloat) {
         let skin = Theme.skin
-        var left = skin.startWidth + (skin.isModern ? 0 : 4)
+        var left: CGFloat = Settings.showDesktopButton && desktopButtonOnLeft
+            ? desktopButtonWidth + Self.desktopButtonGap : 0
+        if Settings.showStartButton {
+            left += skin.startWidth
+            if !skin.isModern { left += 4 }
+        }
         if skin.isModern {
             switch Settings.search {
             case .box where !Settings.smallButtons: left += searchBoxWidth
@@ -196,8 +222,10 @@ final class TaskbarView: NSView {
 
     private var trayLeft: CGFloat {
         var right = bounds.width
-        if Settings.showDesktopButton { right -= 6 + 4 }
-        right -= clockButton.preferredWidth
+        if Settings.showDesktopButton && !desktopButtonOnLeft {
+            right -= desktopButtonWidth + Self.desktopButtonGap
+        }
+        if Settings.showClock { right -= clockButton.preferredWidth }
         if Settings.showLanguage { right -= Theme.skin.languageWidth }
         if Settings.showVolume { right -= Theme.skin.trayIconWidth }
         return right - 8
@@ -212,15 +240,23 @@ final class TaskbarView: NSView {
             x += width
         }
 
+        let desktopOnLeft = desktopButtonOnLeft
+        if Settings.showDesktopButton && desktopOnLeft {
+            desktopButton.frame = NSRect(x: x, y: 0, width: desktopButtonWidth, height: h)
+            x += desktopButtonWidth + Self.desktopButtonGap
+        }
+
         // Справа налево: полоска «Свернуть все», часы, раскладка, громкость.
         var right = bounds.width
-        if Settings.showDesktopButton {
-            desktopButton.frame = NSRect(x: right - 6, y: 0, width: 6, height: h)
-            right -= 6 + 4
+        if Settings.showDesktopButton && !desktopOnLeft {
+            desktopButton.frame = NSRect(x: right - desktopButtonWidth, y: 0, width: desktopButtonWidth, height: h)
+            right -= desktopButtonWidth + Self.desktopButtonGap
         }
-        let clockWidth = clockButton.preferredWidth
-        clockButton.frame = NSRect(x: right - clockWidth, y: 0, width: clockWidth, height: h)
-        right -= clockWidth
+        if Settings.showClock {
+            let clockWidth = clockButton.preferredWidth
+            clockButton.frame = NSRect(x: right - clockWidth, y: 0, width: clockWidth, height: h)
+            right -= clockWidth
+        }
         let languageWidth = Theme.skin.languageWidth
         if Settings.showLanguage {
             languageButton.frame = NSRect(x: right - languageWidth, y: 0, width: languageWidth, height: h)
@@ -231,7 +267,7 @@ final class TaskbarView: NSView {
             volumeButton.frame = NSRect(x: right - width, y: 0, width: width, height: h)
         }
 
-        place(startButton, Theme.skin.startWidth)
+        if Settings.showStartButton { place(startButton, Theme.skin.startWidth) }
         if !searchBox.isHidden { place(searchBox, searchBoxWidth) }
         if !searchIcon.isHidden { place(searchIcon, Theme.buttonWidth) }
         if !taskViewButton.isHidden { place(taskViewButton, Theme.buttonWidth) }

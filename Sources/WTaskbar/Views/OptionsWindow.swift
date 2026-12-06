@@ -95,6 +95,22 @@ final class OptionsWindow: NSObject, NSWindowDelegate {
                                           Settings.autoHide) { Settings.autoHide = $0 })
         stack.addArrangedSubview(modern(checkbox(L.t("Использовать маленькие кнопки панели задач", "Use small taskbar buttons"),
                                                  Settings.smallButtons) { Settings.smallButtons = $0 }))
+        let compactnessLabel = NSTextField(labelWithString: "")
+        let compactnessSlider = NSSlider(value: Settings.taskbarCompactness, minValue: 0, maxValue: 100,
+                                         target: nil, action: nil)
+        compactnessSlider.numberOfTickMarks = 11
+        compactnessSlider.allowsTickMarkValuesOnly = true
+        compactnessSlider.widthAnchor.constraint(equalToConstant: 180).isActive = true
+        func showCompactness() { compactnessLabel.stringValue = "\(Int(compactnessSlider.doubleValue)) %" }
+        showCompactness()
+        bind(compactnessSlider) {
+            Settings.taskbarCompactness = compactnessSlider.doubleValue
+            showCompactness()
+        }
+        stack.addArrangedSubview(row(L.t("Компактность панели:", "Taskbar compactness:"),
+                                     compactnessSlider, compactnessLabel))
+        stack.addArrangedSubview(note(L.t("0 % — интервалы и отступы темы по умолчанию; 100 % — минимальные.",
+                                          "0% keeps the theme defaults; 100% uses the smallest gaps and padding.")))
         stack.addArrangedSubview(row(L.t("Группировать кнопки на панели задач:", "Combine taskbar buttons:"),
                                      popup(CombineMode.allCases, Settings.combine, \.title) { [weak self] in
                                          Settings.combine = $0
@@ -112,6 +128,20 @@ final class OptionsWindow: NSObject, NSWindowDelegate {
         let widthRow = row(L.t("Ширина кнопки с подписью:", "Labeled button width:"), slider, widthLabel)
         self.widthRow = widthRow
         stack.addArrangedSubview(widthRow)
+        let labelFontSizeLabel = NSTextField(labelWithString: "")
+        let labelFontSizeSlider = NSSlider(value: Settings.windowLabelFontSize, minValue: 8, maxValue: 20,
+                                           target: nil, action: nil)
+        labelFontSizeSlider.numberOfTickMarks = 13
+        labelFontSizeSlider.allowsTickMarkValuesOnly = true
+        labelFontSizeSlider.widthAnchor.constraint(equalToConstant: 180).isActive = true
+        func showLabelFontSize() { labelFontSizeLabel.stringValue = "\(Int(labelFontSizeSlider.doubleValue)) pt" }
+        showLabelFontSize()
+        bind(labelFontSizeSlider) {
+            Settings.windowLabelFontSize = labelFontSizeSlider.doubleValue
+            showLabelFontSize()
+        }
+        stack.addArrangedSubview(row(L.t("Размер шрифта подписи окна:", "Window label font size:"),
+                                     labelFontSizeSlider, labelFontSizeLabel))
         stack.addArrangedSubview(checkbox(L.t("Шрифт как в Windows (Tahoma или Segoe UI, если установлен)",
                                               "Windows-style font (Tahoma, or Segoe UI if installed)"),
                                           Settings.windowsFont) { Settings.windowsFont = $0 })
@@ -119,22 +149,48 @@ final class OptionsWindow: NSObject, NSWindowDelegate {
                                           Settings.currentDesktopOnly) { Settings.currentDesktopOnly = $0 })
         stack.addArrangedSubview(row(L.t("Щелчок по активной программе:", "Clicking the active app:"),
                                      popup(ActiveClick.allCases, Settings.activeClick, \.title) { Settings.activeClick = $0 }))
+        stack.addArrangedSubview(row(L.t("Щелчок колёсиком по кнопке:", "Middle-clicking a taskbar button:"),
+                                     popup(MiddleClickAction.allCases, Settings.middleClick, \.title) { Settings.middleClick = $0 }))
 
         stack.addArrangedSubview(header(L.t("Кнопки и область уведомлений", "Buttons and notification area")))
         stack.addArrangedSubview(modern(row(L.t("Поиск:", "Search:"),
                                             popup(SearchMode.allCases, Settings.search, \.title) { Settings.search = $0 })))
         stack.addArrangedSubview(modern(checkbox(L.t("Показать кнопку «Представление задач»", "Show Task View button"),
                                                  Settings.showTaskView) { Settings.showTaskView = $0 }))
+        stack.addArrangedSubview(checkbox(L.t("Показать кнопку «Пуск»", "Show Start button"),
+                                          Settings.showStartButton) { Settings.showStartButton = $0 })
         stack.addArrangedSubview(checkbox(L.t("Показывать индикатор раскладки клавиатуры", "Show keyboard layout indicator"),
                                           Settings.showLanguage) { Settings.showLanguage = $0 })
         stack.addArrangedSubview(checkbox(L.t("Показывать регулятор громкости", "Show the volume control"),
                                           Settings.showVolume) { Settings.showVolume = $0 })
+        stack.addArrangedSubview(checkbox(L.t("Показывать часы", "Show the clock"),
+                                          Settings.showClock) { Settings.showClock = $0 })
         stack.addArrangedSubview(modern(checkbox(L.t("Показывать дату под часами", "Show the date under the clock"),
                                                  Settings.showDate) { Settings.showDate = $0 }))
         stack.addArrangedSubview(checkbox(L.t("Показывать секунды", "Show seconds"),
                                           Settings.showSeconds) { Settings.showSeconds = $0 })
-        stack.addArrangedSubview(checkbox(L.t("Кнопка «Свернуть все окна» у правого края", "“Show desktop” button at the far right"),
+        stack.addArrangedSubview(checkbox(L.t("Показать кнопку «Свернуть все окна»", "Show desktop button"),
                                           Settings.showDesktopButton) { Settings.showDesktopButton = $0 })
+        stack.addArrangedSubview(row(L.t("Расположение кнопки «Свернуть все окна»:", "Show desktop button position:"),
+                                     popup(DesktopButtonPosition.allCases, Settings.desktopButtonPosition, \.title) {
+                                         Settings.desktopButtonPosition = $0
+                                     }))
+        let desktopButtonWidthLabel = NSTextField(labelWithString: "")
+        let desktopButtonWidthSlider = NSSlider(value: Settings.desktopButtonWidth, minValue: 2, maxValue: 20,
+                                                target: nil, action: nil)
+        desktopButtonWidthSlider.numberOfTickMarks = 19
+        desktopButtonWidthSlider.allowsTickMarkValuesOnly = true
+        desktopButtonWidthSlider.widthAnchor.constraint(equalToConstant: 180).isActive = true
+        func showDesktopButtonWidth() {
+            desktopButtonWidthLabel.stringValue = "\(Int(desktopButtonWidthSlider.doubleValue)) pt"
+        }
+        showDesktopButtonWidth()
+        bind(desktopButtonWidthSlider) {
+            Settings.desktopButtonWidth = desktopButtonWidthSlider.doubleValue
+            showDesktopButtonWidth()
+        }
+        stack.addArrangedSubview(row(L.t("Ширина кнопки «Свернуть все окна»:", "Show desktop button width:"),
+                                     desktopButtonWidthSlider, desktopButtonWidthLabel))
 
         stack.addArrangedSubview(header(L.t("Несколько дисплеев", "Multiple displays")))
         stack.addArrangedSubview(checkbox(L.t("Показать панель задач на всех дисплеях", "Show taskbar on all displays"),
@@ -314,12 +370,31 @@ extension ButtonsOn {
     }
 }
 
+extension DesktopButtonPosition {
+    var title: String {
+        switch self {
+        case .left: L.t("Слева", "Left")
+        case .right: L.t("Справа", "Right")
+        case .displayLayout: L.t("По расположению дисплеев", "Follow display layout")
+        }
+    }
+}
+
 extension ActiveClick {
     var title: String {
         switch self {
         case .hide: L.t("Скрыть программу", "Hide the app")
         case .minimize: L.t("Свернуть окно", "Minimize the window")
         case .nothing: L.t("Ничего не делать", "Do nothing")
+        }
+    }
+}
+
+extension MiddleClickAction {
+    var title: String {
+        switch self {
+        case .newWindow: L.t("Открыть новое окно", "Open a new window")
+        case .closeWindow: L.t("Закрыть окно", "Close the window")
         }
     }
 }

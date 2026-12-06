@@ -154,12 +154,18 @@ final class TaskButton: HoverButton {
         if springQueue.count > 1 { scheduleSpring(after: Self.springCycle) }
     }
 
-    /// Щелчок колёсиком — тоже ещё одно окно программы, как в Windows.
+    /// Щелчок колёсиком по умолчанию открывает ещё одно окно; действие можно изменить в параметрах.
     override func otherMouseUp(with event: NSEvent) {
         guard event.buttonNumber == 2, bounds.contains(convert(event.locationInWindow, from: nil)),
-              let url = item?.url ?? item?.app?.bundleURL else { return }
+              let item else { return }
         Flyouts.closeAll()
-        Launcher.openNew(url)
+        switch Settings.middleClick {
+        case .newWindow:
+            guard let url = item.url ?? item.app?.bundleURL else { return }
+            Launcher.openNew(url)
+        case .closeWindow:
+            TaskMenu.close(item)
+        }
     }
 
     func update(item: TaskItem, active: Bool, windows: Int) {

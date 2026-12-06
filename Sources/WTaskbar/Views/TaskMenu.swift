@@ -47,17 +47,19 @@ enum TaskMenu {
             })
             // Как в Windows: «Закрыть» — самый нижний пункт и закрывает окна — то, что на кнопке, а не программу.
             // Кнопка окна — только его; кнопка группы — все её окна этого рабочего стола.
-            let windows = item.window.map { [$0] } ?? (WindowList.isTrusted ? shownWindows(item) : [])
+            let windows = windowsToClose(item)
             if !windows.isEmpty {
                 let title = windows.count == 1 ? L.t("Закрыть окно", "Close window")
                                                : L.t("Закрыть все окна", "Close all windows")
-                menu.addItem(.action(title) {
-                    windows.forEach(WindowList.close)
-                    TaskbarModel.shared.refreshSoon()
-                })
+                menu.addItem(.action(title) { close(item) })
             }
         }
         return menu
+    }
+
+    static func close(_ item: TaskItem) {
+        windowsToClose(item).forEach(WindowList.close)
+        TaskbarModel.shared.refreshSoon()
     }
 
     /// Список окон сгруппированной кнопки для выбора щелчком. nil — окон здесь меньше двух.
@@ -83,6 +85,10 @@ enum TaskMenu {
         return item.apps.flatMap { app in
             WindowList.windows(of: app) ?? model.allWindows(of: item).filter { $0.pid == app.processIdentifier }
         }.filter(\.isShown)
+    }
+
+    private static func windowsToClose(_ item: TaskItem) -> [WindowList.Window] {
+        item.window.map { [$0] } ?? (WindowList.isTrusted ? shownWindows(item) : [])
     }
 }
 

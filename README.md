@@ -26,12 +26,15 @@ layout indicator, clock with a calendar flyout and the “show desktop” strip.
   button the app's windows take turns.
 - **Jump list (right-click):** the app's windows, pin / unpin, show in Finder, hide, quit, close the window (or all of the group's windows).
 - **Virtual desktops:** only the current desktop's windows get buttons, as in Windows 10 (can be turned off). The buttons switch as soon as you swipe or press Control-Left / Control-Right, without waiting for the macOS animation.
-- **Shift-click** or **middle-click** a button to open another window of that app; several running copies of one app share a single button. A grouped button with several windows shows a list to pick from.
+- **Shift-click** or, by default, **middle-click** a button to open another window of that app.
+  Middle-click can instead close its window (or all windows on a grouped button). Several running
+  copies of one app share a single button; a grouped button with several windows shows a list to pick from.
 - **Windows-style font:** Tahoma, which ships with macOS (Segoe UI is used instead if you have installed it yourself). Can be switched back to the macOS system font in Taskbar settings.
 - **Start menu** (click or ⌃Esc): alphabetical list of installed apps, type to search, Enter to
   launch, pinned tiles, Documents / Pictures / Settings, lock, sign out, sleep, restart, shut down.
 - **Notification area:** volume control (click for the slider, scroll over the speaker to change volume, right-click to pick the output device), keyboard layout (ENG / РУС, click to switch), clock and date, calendar flyout.
-- **Show desktop** strip at the right edge, **Task View** button opens Mission Control.
+- **Show desktop** strip can be placed at the left or right edge, or follow the macOS display
+  arrangement; **Task View** button opens Mission Control.
 - **Stays still when switching desktops**, like the Dock (uses a private macOS API; can be
   turned off in settings).
 - **Hides in full screen** — full-screen video and apps, like in Windows.
@@ -57,11 +60,14 @@ Right-click the taskbar → **Taskbar settings…**, modeled after the Windows 1
 - keep maximized windows above the taskbar (needs Accessibility: macOS doesn't know about the
   taskbar, so WTaskbar trims windows whose bottom edge lands under it);
 - automatically hide the taskbar, small taskbar buttons;
+- taskbar compactness: decrease gaps and label-button padding, as well as the top/bottom padding;
 - combine taskbar buttons: *always, hide labels* / *when taskbar is full* / *never* — without
   combining, every window gets its own labeled button; labeled button width;
 - what clicking the active app does: minimize the window (default) / hide the app / nothing;
+- middle-click: open a new window (default) / close the window (or the group's windows);
 - search: hidden / icon / box; Task View button, keyboard layout indicator, date, seconds,
-  “show desktop” strip;
+  clock, Start button, “show desktop” strip;
+- “Show desktop” strip position: left / right / follow the macOS display layout; width: 2–20 pt;
 - multiple displays: taskbar on all displays, buttons on all taskbars / main taskbar and the one
   where the window is open / only where the window is open;
 - hide the Dock, start at login, ⌃Esc for Start.
