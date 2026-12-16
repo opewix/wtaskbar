@@ -10,6 +10,14 @@ enum Snapshot {
         return args[index + 1]
     }
 
+    /// `-snapshotApps "Google Chrome,Code"`: из запущенных программ на панели остаются только названные.
+    /// Снимок для README не должен зависеть от того, что сейчас открыто на этой машине, и показывать это.
+    static let apps: Set<String>? = {
+        let args = CommandLine.arguments
+        guard directory != nil, let index = args.firstIndex(of: "-snapshotApps"), index + 1 < args.count else { return nil }
+        return Set(args[index + 1].split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) })
+    }()
+
     static func run(into directory: String) {
         TaskbarModel.shared.start()
         AppCatalog.shared.refresh()

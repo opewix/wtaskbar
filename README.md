@@ -54,13 +54,15 @@ Windows XP (blue Luna, green Start button, two-column Start menu with “All Pro
 
 ## Settings
 
-Right-click the taskbar → **Taskbar settings…**, modeled after the Windows 10 page:
+Right-click the taskbar → **Taskbar settings…**, modeled after the Windows 10 page and split
+into four tabs — Appearance, Taskbar, Buttons and notification area, System:
 
 - theme and scale (70–200 % in 10 % steps, remembered per theme — XP and Vista are smaller by design);
 - keep maximized windows above the taskbar (needs Accessibility: macOS doesn't know about the
   taskbar, so WTaskbar trims windows whose bottom edge lands under it);
 - automatically hide the taskbar, small taskbar buttons;
 - taskbar compactness: decrease gaps and label-button padding, as well as the top/bottom padding;
+- window label font size (8–20 pt, remembered per theme);
 - combine taskbar buttons: *always, hide labels* / *when taskbar is full* / *never* — without
   combining, every window gets its own labeled button; labeled button width;
 - what clicking the active app does: minimize the window (default) / hide the app / nothing;
@@ -74,7 +76,9 @@ Right-click the taskbar → **Taskbar settings…**, modeled after the Windows 1
 
 ![Labeled buttons](reference/taskbar-labels.png)
 
-<img src="reference/options.png" width="360" alt="Taskbar settings">
+<img src="reference/options-appearance.png" width="400" alt="Taskbar settings: Appearance"> <img src="reference/options-taskbar.png" width="400" alt="Taskbar settings: Taskbar">
+
+<img src="reference/options-buttons.png" width="400" alt="Taskbar settings: Buttons and notification area"> <img src="reference/options-system.png" width="400" alt="Taskbar settings: System">
 
 ## Install
 

@@ -14,7 +14,10 @@ final class OptionsWindow: NSObject, NSWindowDelegate {
     private var modernOnly: [NSView] = []
     private var buttonsOnRow: NSView?
     private var accessRow: NSView?
-    private var tabs: NSTabView?
+    /// Страницы вкладок и их переключатель; номер выбранной переживает перестройку окна.
+    private var pageViews: [NSView] = []
+    private var switcher: NSSegmentedControl?
+    private var selectedPage = 0
 
     func show() {
         Flyouts.closeAll()
@@ -31,9 +34,9 @@ final class OptionsWindow: NSObject, NSWindowDelegate {
     func snapshot(_ draw: (_ tab: Int, _ view: NSView) -> Void) {
         window = makeWindow()
         rebuild()
-        guard let tabs, let content = window?.contentView else { return }
-        for index in 0..<tabs.numberOfTabViewItems {
-            tabs.selectTabViewItem(at: index)
+        guard let content = window?.contentView else { return }
+        for index in pageViews.indices {
+            select(index)
             draw(index + 1, content)
         }
     }
@@ -255,7 +258,7 @@ final class OptionsWindow: NSObject, NSWindowDelegate {
                 "WTaskbar в списке «Универсального доступа» уже включена, а доступа нет? Значит, разрешение выдано прошлой сборке. Нажмите «Запросить заново»: старая запись удалится, и macOS спросит снова.",
                 "WTaskbar is already switched on in the Accessibility list but access isn't granted? The permission belongs to a previous build. Click “Ask again”: the old entry is removed and macOS asks again.")))
         }
-        system.addArrangedSubview(note(Self.versionText))
+        if let version = Self.versionText { system.addArrangedSubview(note(version)) }
 
         // MARK: Вкладки
 
@@ -263,43 +266,61 @@ final class OptionsWindow: NSObject, NSWindowDelegate {
                      (L.t("Панель задач", "Taskbar"), bar),
                      (L.t("Кнопки и уведомления", "Buttons and notification area"), buttons),
                      (L.t("Система", "System"), system)]
+        // Вкладки — сегментный переключатель над рамкой со страницами, а не `NSTabView`: его ярлыки
+        // не попадают в снимок окна вне экрана (`-snapshot`), а ползунок, отключённый на ещё не
+        // показанной вкладке, рисуется со съехавшим бегунком. Здесь все страницы сразу в окне,
+        // лишние скрыты.
+        let switcher = NSSegmentedControl(labels: pages.map(\.0), trackingMode: .selectOne, target: nil, action: nil)
+        switcher.sizeToFit()
         // Размер окна один на все вкладки — по самой широкой и самой высокой: при переходе оно не прыгает.
         let fitting = pages.map(\.1.fittingSize)
-        let content = NSSize(width: fitting.map(\.width).max() ?? 0, height: fitting.map(\.height).max() ?? 0)
-        // Окно перестраивается при каждом возврате в него и при смене темы — вкладка остаётся той же.
-        let selected = tabs.flatMap { old in old.selectedTabViewItem.map(old.indexOfTabViewItem) } ?? 0
-
-        let probe = NSSize(width: 600, height: 400)
-        let tabs = NSTabView(frame: NSRect(origin: .zero, size: probe))
-        for (title, stack) in pages {
-            let item = NSTabViewItem(identifier: nil)
-            item.label = title
+        let content = NSSize(width: max(fitting.map(\.width).max() ?? 0, switcher.frame.width),
+                             height: fitting.map(\.height).max() ?? 0)
+        let margin: CGFloat = 12
+        let gap: CGFloat = 8
+        let box = NSBox()
+        box.titlePosition = .noTitle
+        box.contentViewMargins = .zero
+        box.setFrameFromContentFrame(NSRect(origin: .zero, size: content))
+        box.setFrameOrigin(NSPoint(x: margin, y: margin))
+        pageViews = pages.map { _, stack in
             stack.frame = NSRect(x: 0, y: 0, width: content.width, height: stack.fittingSize.height)
             let holder = FlippedView(frame: NSRect(origin: .zero, size: content))
             holder.addSubview(stack)
-            item.view = holder
-            tabs.addTabViewItem(item)
+            box.addSubview(holder)
+            return holder
         }
-        // Сколько сама рамка с ярлыками вкладок занимает сверх содержимого.
-        let chrome = NSSize(width: probe.width - tabs.contentRect.width, height: probe.height - tabs.contentRect.height)
-        let margin: CGFloat = 12
-        tabs.frame = NSRect(x: margin, y: margin, width: content.width + chrome.width, height: content.height + chrome.height)
-        tabs.selectTabViewItem(at: min(selected, pages.count - 1))
         // Размер запоминаем до передачи окну: окно сразу растягивает содержимое под себя.
-        let size = NSSize(width: tabs.frame.width + margin * 2, height: tabs.frame.height + margin * 2)
+        let size = NSSize(width: box.frame.width + margin * 2,
+                          height: box.frame.maxY + gap + switcher.frame.height + margin)
+        switcher.setFrameOrigin(NSPoint(x: ((size.width - switcher.frame.width) / 2).rounded(), y: box.frame.maxY + gap))
+        bind(switcher) { [weak self, weak switcher] in
+            guard let switcher else { return }
+            self?.select(switcher.selectedSegment)
+        }
         let root = NSView(frame: NSRect(origin: .zero, size: size))
-        root.addSubview(tabs)
-        self.tabs = tabs
+        root.addSubview(box)
+        root.addSubview(switcher)
+        self.switcher = switcher
         window.contentView = root
         window.setContentSize(size)
+        // Окно перестраивается при каждом возврате в него и при смене темы — вкладка остаётся той же.
+        select(selectedPage)
         updateEnabled()
     }
 
-    /// «WTaskbar 0.17 · сборка 2026-11-16 16:45»: у пересборок одной версии номер один и тот же,
-    /// различает их время сборки (`WTaskbarBuildDate` пишет `scripts/bundle.sh`).
-    private static var versionText: String {
+    private func select(_ index: Int) {
+        guard pageViews.indices.contains(index) else { return }
+        selectedPage = index
+        switcher?.selectedSegment = index
+        for (number, page) in pageViews.enumerated() { page.isHidden = number != index }
+    }
+
+    /// Вне пакета программы (сборка разработчика, `-snapshot`) версии нет — строки тоже нет.
+    private static var versionText: String? {
         let info = Bundle.main.infoDictionary ?? [:]
-        var text = "WTaskbar " + (info["CFBundleShortVersionString"] as? String ?? "?")
+        guard let version = info["CFBundleShortVersionString"] as? String else { return nil }
+        var text = "WTaskbar " + version
         if let date = info["WTaskbarBuildDate"] as? String {
             text += L.t(" · сборка ", " · build ") + date
         }

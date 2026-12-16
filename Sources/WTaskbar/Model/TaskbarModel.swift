@@ -306,7 +306,9 @@ final class TaskbarModel {
     }
 
     private func isTaskApp(_ app: NSRunningApplication) -> Bool {
-        app.activationPolicy == .regular && app.processIdentifier != ownPID
+        guard app.activationPolicy == .regular, app.processIdentifier != ownPID else { return false }
+        // Для `-snapshot` список запущенных программ можно сузить: см. `Snapshot.apps`.
+        return Snapshot.apps.map { $0.contains(app.localizedName ?? "") } ?? true
     }
 
     private func refreshWindows() {
