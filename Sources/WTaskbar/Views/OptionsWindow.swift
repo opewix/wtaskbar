@@ -14,6 +14,7 @@ final class OptionsWindow: NSObject, NSWindowDelegate {
     private var modernOnly: [NSView] = []
     private var buttonsOnRow: NSView?
     private var accessRow: NSView?
+    private var tabs: NSTabView?
 
     func show() {
         Flyouts.closeAll()
@@ -25,11 +26,16 @@ final class OptionsWindow: NSObject, NSWindowDelegate {
         window.makeKeyAndOrderFront(nil)
     }
 
-    /// Содержимое окна без показа на экране — для `-snapshot`.
-    func snapshotView() -> NSView {
+    /// Содержимое окна без показа на экране — для `-snapshot`: `draw` получает окно с каждой
+    /// вкладкой по очереди (номер с единицы).
+    func snapshot(_ draw: (_ tab: Int, _ view: NSView) -> Void) {
         window = makeWindow()
         rebuild()
-        return window!.contentView!
+        guard let tabs, let content = window?.contentView else { return }
+        for index in 0..<tabs.numberOfTabViewItems {
+            tabs.selectTabViewItem(at: index)
+            draw(index + 1, content)
+        }
     }
 
     private func makeWindow() -> NSWindow {
@@ -51,26 +57,31 @@ final class OptionsWindow: NSObject, NSWindowDelegate {
     private func rebuild() {
         guard let window else { return }
         handlers = []
-        let stack = NSStackView()
-        stack.orientation = .vertical
-        stack.alignment = .leading
-        stack.spacing = 10
-        stack.edgeInsets = NSEdgeInsets(top: 20, left: 24, bottom: 24, right: 24)
-
         modernOnly = []
         func modern<V: NSView>(_ view: V) -> V {
             modernOnly.append(view)
             return view
         }
+        // Настроек больше, чем входит в окно по высоте экрана ноутбука, — они разложены по вкладкам.
+        func page() -> NSStackView {
+            let stack = NSStackView()
+            stack.orientation = .vertical
+            stack.alignment = .leading
+            stack.spacing = 10
+            stack.edgeInsets = NSEdgeInsets(top: 16, left: 20, bottom: 20, right: 20)
+            return stack
+        }
 
-        stack.addArrangedSubview(header(L.t("Оформление", "Appearance")))
-        stack.addArrangedSubview(row(L.t("Тема:", "Theme:"),
-                                     popup(ThemeKind.allCases, Settings.theme, \.title) { [weak self] in
-                                         Settings.theme = $0
-                                         // У каждой темы свой масштаб — показываем его. Не прямо из
-                                         // обработчика: перестройка окна освобождает и его самого.
-                                         DispatchQueue.main.async { self?.rebuild() }
-                                     }))
+        // MARK: Оформление
+
+        let look = page()
+        look.addArrangedSubview(row(L.t("Тема:", "Theme:"),
+                                    popup(ThemeKind.allCases, Settings.theme, \.title) { [weak self] in
+                                        Settings.theme = $0
+                                        // У каждой темы свой масштаб — показываем его. Не прямо из
+                                        // обработчика: перестройка окна освобождает и его самого.
+                                        DispatchQueue.main.async { self?.rebuild() }
+                                    }))
         let scaleLabel = NSTextField(labelWithString: "")
         let scaleSlider = NSSlider(value: Settings.scale * 100, minValue: 70, maxValue: 200, target: nil, action: nil)
         scaleSlider.numberOfTickMarks = 14 // шаг 10 %
@@ -83,18 +94,12 @@ final class OptionsWindow: NSObject, NSWindowDelegate {
             showScale()
             if value != Settings.scale { Settings.scale = value }
         }
-        stack.addArrangedSubview(row(L.t("Масштаб:", "Scale:"), scaleSlider, scaleLabel))
-        stack.addArrangedSubview(note(L.t(
+        look.addArrangedSubview(row(L.t("Масштаб:", "Scale:"), scaleSlider, scaleLabel))
+        look.addArrangedSubview(note(L.t(
             "В XP и Vista у запущенных программ всегда есть подписи, а закреплённые показываются значками, как в «Быстром запуске». Поиска, «Представления задач» и даты под часами там не было.",
             "In XP and Vista running apps always have labels and pinned ones are shown as Quick Launch icons. There was no search, Task View or date under the clock.")))
-
-        stack.addArrangedSubview(header(L.t("Панель задач", "Taskbar")))
-        stack.addArrangedSubview(checkbox(L.t("Развёрнутые окна не заходят под панель задач", "Keep maximized windows above the taskbar"),
-                                          Settings.fitMaximized) { Settings.fitMaximized = $0 })
-        stack.addArrangedSubview(checkbox(L.t("Автоматически скрывать панель задач", "Automatically hide the taskbar"),
-                                          Settings.autoHide) { Settings.autoHide = $0 })
-        stack.addArrangedSubview(modern(checkbox(L.t("Использовать маленькие кнопки панели задач", "Use small taskbar buttons"),
-                                                 Settings.smallButtons) { Settings.smallButtons = $0 }))
+        look.addArrangedSubview(modern(checkbox(L.t("Использовать маленькие кнопки панели задач", "Use small taskbar buttons"),
+                                                Settings.smallButtons) { Settings.smallButtons = $0 }))
         let compactnessLabel = NSTextField(labelWithString: "")
         let compactnessSlider = NSSlider(value: Settings.taskbarCompactness, minValue: 0, maxValue: 100,
                                          target: nil, action: nil)
@@ -107,27 +112,13 @@ final class OptionsWindow: NSObject, NSWindowDelegate {
             Settings.taskbarCompactness = compactnessSlider.doubleValue
             showCompactness()
         }
-        stack.addArrangedSubview(row(L.t("Компактность панели:", "Taskbar compactness:"),
-                                     compactnessSlider, compactnessLabel))
-        stack.addArrangedSubview(note(L.t("0 % — интервалы и отступы темы по умолчанию; 100 % — минимальные.",
-                                          "0% keeps the theme defaults; 100% uses the smallest gaps and padding.")))
-        stack.addArrangedSubview(row(L.t("Группировать кнопки на панели задач:", "Combine taskbar buttons:"),
-                                     popup(CombineMode.allCases, Settings.combine, \.title) { [weak self] in
-                                         Settings.combine = $0
-                                         self?.updateEnabled()
-                                     }))
-        let widthLabel = NSTextField(labelWithString: "")
-        let slider = NSSlider(value: Settings.maxButtonWidth, minValue: 100, maxValue: 320, target: nil, action: nil)
-        slider.widthAnchor.constraint(equalToConstant: 180).isActive = true
-        func showWidth() { widthLabel.stringValue = "\(Int(slider.doubleValue)) pt" }
-        showWidth()
-        bind(slider) {
-            Settings.maxButtonWidth = slider.doubleValue.rounded()
-            showWidth()
-        }
-        let widthRow = row(L.t("Ширина кнопки с подписью:", "Labeled button width:"), slider, widthLabel)
-        self.widthRow = widthRow
-        stack.addArrangedSubview(widthRow)
+        look.addArrangedSubview(row(L.t("Компактность панели:", "Taskbar compactness:"),
+                                    compactnessSlider, compactnessLabel))
+        look.addArrangedSubview(note(L.t("0 % — интервалы и отступы темы по умолчанию; 100 % — минимальные.",
+                                         "0% keeps the theme defaults; 100% uses the smallest gaps and padding.")))
+        look.addArrangedSubview(checkbox(L.t("Шрифт как в Windows (Tahoma или Segoe UI, если установлен)",
+                                             "Windows-style font (Tahoma, or Segoe UI if installed)"),
+                                         Settings.windowsFont) { Settings.windowsFont = $0 })
         let labelFontSizeLabel = NSTextField(labelWithString: "")
         let labelFontSizeSlider = NSSlider(value: Settings.windowLabelFontSize, minValue: 8, maxValue: 20,
                                            target: nil, action: nil)
@@ -140,41 +131,76 @@ final class OptionsWindow: NSObject, NSWindowDelegate {
             Settings.windowLabelFontSize = labelFontSizeSlider.doubleValue
             showLabelFontSize()
         }
-        stack.addArrangedSubview(row(L.t("Размер шрифта подписи окна:", "Window label font size:"),
-                                     labelFontSizeSlider, labelFontSizeLabel))
-        stack.addArrangedSubview(checkbox(L.t("Шрифт как в Windows (Tahoma или Segoe UI, если установлен)",
-                                              "Windows-style font (Tahoma, or Segoe UI if installed)"),
-                                          Settings.windowsFont) { Settings.windowsFont = $0 })
-        stack.addArrangedSubview(checkbox(L.t("Только окна текущего рабочего стола", "Only windows on the current desktop"),
-                                          Settings.currentDesktopOnly) { Settings.currentDesktopOnly = $0 })
-        stack.addArrangedSubview(row(L.t("Щелчок по активной программе:", "Clicking the active app:"),
-                                     popup(ActiveClick.allCases, Settings.activeClick, \.title) { Settings.activeClick = $0 }))
-        stack.addArrangedSubview(row(L.t("Щелчок колёсиком по кнопке:", "Middle-clicking a taskbar button:"),
-                                     popup(MiddleClickAction.allCases, Settings.middleClick, \.title) { Settings.middleClick = $0 }))
+        look.addArrangedSubview(row(L.t("Размер шрифта подписи окна:", "Window label font size:"),
+                                    labelFontSizeSlider, labelFontSizeLabel))
 
-        stack.addArrangedSubview(header(L.t("Кнопки и область уведомлений", "Buttons and notification area")))
-        stack.addArrangedSubview(modern(row(L.t("Поиск:", "Search:"),
-                                            popup(SearchMode.allCases, Settings.search, \.title) { Settings.search = $0 })))
-        stack.addArrangedSubview(modern(checkbox(L.t("Показать кнопку «Представление задач»", "Show Task View button"),
-                                                 Settings.showTaskView) { Settings.showTaskView = $0 }))
-        stack.addArrangedSubview(checkbox(L.t("Показать кнопку «Пуск»", "Show Start button"),
-                                          Settings.showStartButton) { Settings.showStartButton = $0 })
-        stack.addArrangedSubview(checkbox(L.t("Показывать индикатор раскладки клавиатуры", "Show keyboard layout indicator"),
-                                          Settings.showLanguage) { Settings.showLanguage = $0 })
-        stack.addArrangedSubview(checkbox(L.t("Показывать регулятор громкости", "Show the volume control"),
-                                          Settings.showVolume) { Settings.showVolume = $0 })
-        stack.addArrangedSubview(checkbox(L.t("Показывать часы", "Show the clock"),
-                                          Settings.showClock) { Settings.showClock = $0 })
-        stack.addArrangedSubview(modern(checkbox(L.t("Показывать дату под часами", "Show the date under the clock"),
-                                                 Settings.showDate) { Settings.showDate = $0 }))
-        stack.addArrangedSubview(checkbox(L.t("Показывать секунды", "Show seconds"),
-                                          Settings.showSeconds) { Settings.showSeconds = $0 })
-        stack.addArrangedSubview(checkbox(L.t("Показать кнопку «Свернуть все окна»", "Show desktop button"),
-                                          Settings.showDesktopButton) { Settings.showDesktopButton = $0 })
-        stack.addArrangedSubview(row(L.t("Расположение кнопки «Свернуть все окна»:", "Show desktop button position:"),
-                                     popup(DesktopButtonPosition.allCases, Settings.desktopButtonPosition, \.title) {
-                                         Settings.desktopButtonPosition = $0
-                                     }))
+        // MARK: Панель задач
+
+        let bar = page()
+        bar.addArrangedSubview(checkbox(L.t("Развёрнутые окна не заходят под панель задач", "Keep maximized windows above the taskbar"),
+                                        Settings.fitMaximized) { Settings.fitMaximized = $0 })
+        bar.addArrangedSubview(checkbox(L.t("Автоматически скрывать панель задач", "Automatically hide the taskbar"),
+                                        Settings.autoHide) { Settings.autoHide = $0 })
+        bar.addArrangedSubview(row(L.t("Группировать кнопки на панели задач:", "Combine taskbar buttons:"),
+                                   popup(CombineMode.allCases, Settings.combine, \.title) { [weak self] in
+                                       Settings.combine = $0
+                                       self?.updateEnabled()
+                                   }))
+        let widthLabel = NSTextField(labelWithString: "")
+        let slider = NSSlider(value: Settings.maxButtonWidth, minValue: 100, maxValue: 320, target: nil, action: nil)
+        slider.widthAnchor.constraint(equalToConstant: 180).isActive = true
+        func showWidth() { widthLabel.stringValue = "\(Int(slider.doubleValue)) pt" }
+        showWidth()
+        bind(slider) {
+            Settings.maxButtonWidth = slider.doubleValue.rounded()
+            showWidth()
+        }
+        let widthRow = row(L.t("Ширина кнопки с подписью:", "Labeled button width:"), slider, widthLabel)
+        self.widthRow = widthRow
+        bar.addArrangedSubview(widthRow)
+        bar.addArrangedSubview(checkbox(L.t("Только окна текущего рабочего стола", "Only windows on the current desktop"),
+                                        Settings.currentDesktopOnly) { Settings.currentDesktopOnly = $0 })
+        bar.addArrangedSubview(row(L.t("Щелчок по активной программе:", "Clicking the active app:"),
+                                   popup(ActiveClick.allCases, Settings.activeClick, \.title) { Settings.activeClick = $0 }))
+        bar.addArrangedSubview(row(L.t("Щелчок колёсиком по кнопке:", "Middle-clicking a taskbar button:"),
+                                   popup(MiddleClickAction.allCases, Settings.middleClick, \.title) { Settings.middleClick = $0 }))
+
+        bar.addArrangedSubview(header(L.t("Несколько дисплеев", "Multiple displays")))
+        bar.addArrangedSubview(checkbox(L.t("Показать панель задач на всех дисплеях", "Show taskbar on all displays"),
+                                        Settings.allDisplays) { [weak self] in
+            Settings.allDisplays = $0
+            self?.updateEnabled()
+        })
+        let buttonsOnRow = row(L.t("Показать кнопки панели задач:", "Show taskbar buttons on:"),
+                               popup(ButtonsOn.allCases, Settings.buttonsOn, \.title) { Settings.buttonsOn = $0 })
+        self.buttonsOnRow = buttonsOnRow
+        bar.addArrangedSubview(buttonsOnRow)
+
+        // MARK: Кнопки и область уведомлений
+
+        let buttons = page()
+        buttons.addArrangedSubview(modern(row(L.t("Поиск:", "Search:"),
+                                              popup(SearchMode.allCases, Settings.search, \.title) { Settings.search = $0 })))
+        buttons.addArrangedSubview(modern(checkbox(L.t("Показать кнопку «Представление задач»", "Show Task View button"),
+                                                   Settings.showTaskView) { Settings.showTaskView = $0 }))
+        buttons.addArrangedSubview(checkbox(L.t("Показать кнопку «Пуск»", "Show Start button"),
+                                            Settings.showStartButton) { Settings.showStartButton = $0 })
+        buttons.addArrangedSubview(checkbox(L.t("Показывать индикатор раскладки клавиатуры", "Show keyboard layout indicator"),
+                                            Settings.showLanguage) { Settings.showLanguage = $0 })
+        buttons.addArrangedSubview(checkbox(L.t("Показывать регулятор громкости", "Show the volume control"),
+                                            Settings.showVolume) { Settings.showVolume = $0 })
+        buttons.addArrangedSubview(checkbox(L.t("Показывать часы", "Show the clock"),
+                                            Settings.showClock) { Settings.showClock = $0 })
+        buttons.addArrangedSubview(modern(checkbox(L.t("Показывать дату под часами", "Show the date under the clock"),
+                                                   Settings.showDate) { Settings.showDate = $0 }))
+        buttons.addArrangedSubview(checkbox(L.t("Показывать секунды", "Show seconds"),
+                                            Settings.showSeconds) { Settings.showSeconds = $0 })
+        buttons.addArrangedSubview(checkbox(L.t("Показать кнопку «Свернуть все окна»", "Show desktop button"),
+                                            Settings.showDesktopButton) { Settings.showDesktopButton = $0 })
+        buttons.addArrangedSubview(row(L.t("Расположение кнопки «Свернуть все окна»:", "Show desktop button position:"),
+                                       popup(DesktopButtonPosition.allCases, Settings.desktopButtonPosition, \.title) {
+                                           Settings.desktopButtonPosition = $0
+                                       }))
         let desktopButtonWidthLabel = NSTextField(labelWithString: "")
         let desktopButtonWidthSlider = NSSlider(value: Settings.desktopButtonWidth, minValue: 2, maxValue: 20,
                                                 target: nil, action: nil)
@@ -189,32 +215,23 @@ final class OptionsWindow: NSObject, NSWindowDelegate {
             Settings.desktopButtonWidth = desktopButtonWidthSlider.doubleValue
             showDesktopButtonWidth()
         }
-        stack.addArrangedSubview(row(L.t("Ширина кнопки «Свернуть все окна»:", "Show desktop button width:"),
-                                     desktopButtonWidthSlider, desktopButtonWidthLabel))
+        buttons.addArrangedSubview(row(L.t("Ширина кнопки «Свернуть все окна»:", "Show desktop button width:"),
+                                       desktopButtonWidthSlider, desktopButtonWidthLabel))
 
-        stack.addArrangedSubview(header(L.t("Несколько дисплеев", "Multiple displays")))
-        stack.addArrangedSubview(checkbox(L.t("Показать панель задач на всех дисплеях", "Show taskbar on all displays"),
-                                          Settings.allDisplays) { [weak self] in
-            Settings.allDisplays = $0
-            self?.updateEnabled()
-        })
-        let buttonsOnRow = row(L.t("Показать кнопки панели задач:", "Show taskbar buttons on:"),
-                               popup(ButtonsOn.allCases, Settings.buttonsOn, \.title) { Settings.buttonsOn = $0 })
-        self.buttonsOnRow = buttonsOnRow
-        stack.addArrangedSubview(buttonsOnRow)
+        // MARK: Система
 
-        stack.addArrangedSubview(header(L.t("Система", "System")))
-        stack.addArrangedSubview(checkbox(L.t("Скрывать Dock", "Hide the Dock"), Settings.hideDock) { Settings.hideDock = $0 })
+        let system = page()
+        system.addArrangedSubview(checkbox(L.t("Скрывать Dock", "Hide the Dock"), Settings.hideDock) { Settings.hideDock = $0 })
         let pin = checkbox(L.t("Не сдвигать панель при переключении рабочих столов", "Keep the taskbar still when switching desktops"),
                            Settings.pinToAllSpaces) { Settings.pinToAllSpaces = $0 }
         pin.isEnabled = SpacePin.isAvailable
-        stack.addArrangedSubview(pin)
+        system.addArrangedSubview(pin)
         let login = SMAppService.mainApp
-        stack.addArrangedSubview(checkbox(L.t("Запускать при входе в систему", "Start at login"), login.status == .enabled) { on in
+        system.addArrangedSubview(checkbox(L.t("Запускать при входе в систему", "Start at login"), login.status == .enabled) { on in
             if on { try? login.register() } else { try? login.unregister() }
         })
-        stack.addArrangedSubview(checkbox(L.t("Открывать «Пуск» по ⌃Esc", "Open Start with ⌃Esc"),
-                                          Settings.startHotKey) { Settings.startHotKey = $0 })
+        system.addArrangedSubview(checkbox(L.t("Открывать «Пуск» по ⌃Esc", "Open Start with ⌃Esc"),
+                                           Settings.startHotKey) { Settings.startHotKey = $0 })
 
         let trusted = WindowList.isTrusted
         let status = NSTextField(labelWithString: trusted ? L.t("Доступ к окнам разрешён", "Window access granted")
@@ -229,20 +246,52 @@ final class OptionsWindow: NSObject, NSWindowDelegate {
         let accessRow = NSStackView(views: [status, access, reset])
         accessRow.spacing = 8
         self.accessRow = accessRow
-        stack.addArrangedSubview(accessRow)
-        stack.addArrangedSubview(note(L.t(
+        system.addArrangedSubview(accessRow)
+        system.addArrangedSubview(note(L.t(
             "Нужен для кнопок отдельных окон, «стопки», меню окон и кнопок по дисплеям. Без него — одна кнопка на программу.",
             "Needed for per-window buttons, the stacked look, the window list and per-display buttons. Without it, one button per app.")))
         if !trusted {
-            stack.addArrangedSubview(note(L.t(
+            system.addArrangedSubview(note(L.t(
                 "WTaskbar в списке «Универсального доступа» уже включена, а доступа нет? Значит, разрешение выдано прошлой сборке. Нажмите «Запросить заново»: старая запись удалится, и macOS спросит снова.",
                 "WTaskbar is already switched on in the Accessibility list but access isn't granted? The permission belongs to a previous build. Click “Ask again”: the old entry is removed and macOS asks again.")))
         }
+        system.addArrangedSubview(note(Self.versionText))
 
-        stack.addArrangedSubview(note(Self.versionText))
+        // MARK: Вкладки
 
-        window.contentView = stack
-        window.setContentSize(stack.fittingSize)
+        let pages = [(L.t("Оформление", "Appearance"), look),
+                     (L.t("Панель задач", "Taskbar"), bar),
+                     (L.t("Кнопки и уведомления", "Buttons and notification area"), buttons),
+                     (L.t("Система", "System"), system)]
+        // Размер окна один на все вкладки — по самой широкой и самой высокой: при переходе оно не прыгает.
+        let fitting = pages.map(\.1.fittingSize)
+        let content = NSSize(width: fitting.map(\.width).max() ?? 0, height: fitting.map(\.height).max() ?? 0)
+        // Окно перестраивается при каждом возврате в него и при смене темы — вкладка остаётся той же.
+        let selected = tabs.flatMap { old in old.selectedTabViewItem.map(old.indexOfTabViewItem) } ?? 0
+
+        let probe = NSSize(width: 600, height: 400)
+        let tabs = NSTabView(frame: NSRect(origin: .zero, size: probe))
+        for (title, stack) in pages {
+            let item = NSTabViewItem(identifier: nil)
+            item.label = title
+            stack.frame = NSRect(x: 0, y: 0, width: content.width, height: stack.fittingSize.height)
+            let holder = FlippedView(frame: NSRect(origin: .zero, size: content))
+            holder.addSubview(stack)
+            item.view = holder
+            tabs.addTabViewItem(item)
+        }
+        // Сколько сама рамка с ярлыками вкладок занимает сверх содержимого.
+        let chrome = NSSize(width: probe.width - tabs.contentRect.width, height: probe.height - tabs.contentRect.height)
+        let margin: CGFloat = 12
+        tabs.frame = NSRect(x: margin, y: margin, width: content.width + chrome.width, height: content.height + chrome.height)
+        tabs.selectTabViewItem(at: min(selected, pages.count - 1))
+        // Размер запоминаем до передачи окну: окно сразу растягивает содержимое под себя.
+        let size = NSSize(width: tabs.frame.width + margin * 2, height: tabs.frame.height + margin * 2)
+        let root = NSView(frame: NSRect(origin: .zero, size: size))
+        root.addSubview(tabs)
+        self.tabs = tabs
+        window.contentView = root
+        window.setContentSize(size)
         updateEnabled()
     }
 
@@ -277,7 +326,7 @@ final class OptionsWindow: NSObject, NSWindowDelegate {
         let label = NSTextField(wrappingLabelWithString: text)
         label.textColor = .secondaryLabelColor
         label.font = NSFont.systemFont(ofSize: 11)
-        label.preferredMaxLayoutWidth = 460
+        label.preferredMaxLayoutWidth = 540
         return label
     }
 
@@ -320,6 +369,11 @@ final class OptionsWindow: NSObject, NSWindowDelegate {
         control.action = #selector(ControlHandler.fire)
         handlers.append(handler)
     }
+}
+
+/// Страница вкладки: отсчёт сверху — настройки короткой вкладки стоят у верха, а не у низа.
+private final class FlippedView: NSView {
+    override var isFlipped: Bool { true }
 }
 
 private final class ControlHandler: NSObject {

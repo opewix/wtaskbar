@@ -25,8 +25,9 @@ enum Snapshot {
             save(start, backdrop: backdrop, to: "\(directory)/start.png")
             save(CalendarView(frame: NSRect(x: 0, y: 0, width: 360, height: 430)), backdrop: backdrop, to: "\(directory)/calendar.png")
             save(VolumeView(frame: NSRect(origin: .zero, size: VolumeView.size(Settings.theme))), backdrop: backdrop, to: "\(directory)/volume.png")
-            let options = OptionsWindow.shared.snapshotView()
-            save(options, backdrop: .windowBackgroundColor, to: "\(directory)/options.png")
+            OptionsWindow.shared.snapshot { tab, view in
+                save(view, backdrop: .windowBackgroundColor, to: "\(directory)/options-\(tab).png")
+            }
             exit(0)
         }
     }
