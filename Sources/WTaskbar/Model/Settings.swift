@@ -26,9 +26,17 @@ enum ButtonsOn: String, CaseIterable {
     case whereOpen
 }
 
+enum DesktopButtonPosition: String, CaseIterable {
+    case left, right, displayLayout
+}
+
 /// Что делает щелчок по уже активной программе или окну.
 enum ActiveClick: String, CaseIterable {
     case hide, minimize, nothing
+}
+
+enum MiddleClickAction: String, CaseIterable {
+    case newWindow, closeWindow
 }
 
 /// Настройки панели. Любое изменение рассылает `Settings.changed`.
@@ -81,10 +89,36 @@ enum Settings {
         set { store(newValue, "maxButtonWidth") }
     }
 
+    static var windowLabelFontSize: Double {
+        get {
+            let key = "windowLabelFontSize." + theme.rawValue
+            let defaultSize = theme == .win10 ? 12.0 : 11.0
+            let value = defaults.object(forKey: key) == nil ? defaultSize : defaults.double(forKey: key)
+            return min(max(value, 8), 20)
+        }
+        set {
+            store(min(max(newValue, 8), 20), "windowLabelFontSize." + theme.rawValue)
+        }
+    }
+
+    /// Уменьшение горизонтальных интервалов между значками и вертикальных отступов панели.
+    static var taskbarCompactness: Double {
+        get {
+            let value = defaults.object(forKey: "taskbarCompactness") == nil ? 0 : defaults.double(forKey: "taskbarCompactness")
+            return min(max(value, 0), 100)
+        }
+        set { store(min(max(newValue, 0), 100), "taskbarCompactness") }
+    }
+
     static var activeClick: ActiveClick {
         // Как в Windows: повторный щелчок сворачивает окно, остальные окна программы остаются.
         get { choice("activeClick", default: .minimize) }
         set { store(newValue.rawValue, "activeClick") }
+    }
+
+    static var middleClick: MiddleClickAction {
+        get { choice("middleClick", default: .newWindow) }
+        set { store(newValue.rawValue, "middleClick") }
     }
 
     // MARK: Кнопки и область уведомлений
@@ -102,6 +136,11 @@ enum Settings {
         set { store(newValue, "showTaskView") }
     }
 
+    static var showStartButton: Bool {
+        get { bool("showStartButton", default: true) }
+        set { store(newValue, "showStartButton") }
+    }
+
     static var showLanguage: Bool {
         get { bool("showLanguage", default: true) }
         set { store(newValue, "showLanguage") }
@@ -115,6 +154,11 @@ enum Settings {
     static var showDate: Bool {
         get { bool("showDate", default: true) }
         set { store(newValue, "showDate") }
+    }
+
+    static var showClock: Bool {
+        get { bool("showClock", default: true) }
+        set { store(newValue, "showClock") }
     }
 
     static var showSeconds: Bool {
@@ -131,6 +175,19 @@ enum Settings {
     static var showDesktopButton: Bool {
         get { bool("showDesktopButton", default: true) }
         set { store(newValue, "showDesktopButton") }
+    }
+
+    static var desktopButtonPosition: DesktopButtonPosition {
+        get { choice("desktopButtonPosition", default: .right) }
+        set { store(newValue.rawValue, "desktopButtonPosition") }
+    }
+
+    static var desktopButtonWidth: Double {
+        get {
+            let value = defaults.object(forKey: "desktopButtonWidth") == nil ? 6 : defaults.double(forKey: "desktopButtonWidth")
+            return min(max(value, 2), 20)
+        }
+        set { store(min(max(newValue, 2), 20), "desktopButtonWidth") }
     }
 
     /// Кнопки только окон текущего рабочего стола, как в Windows 10 по умолчанию.

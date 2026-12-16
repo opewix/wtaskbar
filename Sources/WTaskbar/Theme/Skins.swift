@@ -51,6 +51,17 @@ extension Skin {
     var languageWidth: CGFloat { 30 }
     /// Значок в области уведомлений (громкость): в Windows 10 шире, в XP и Vista плотнее.
     var trayIconWidth: CGFloat { isModern ? 32 : 22 }
+    var windowLabelFont: NSFont { Fonts.ui(CGFloat(Settings.windowLabelFontSize)) }
+
+    func compactedDimension(_ size: CGFloat) -> CGFloat {
+        let reduction = CGFloat(Settings.taskbarCompactness) / 100
+        return size - max(0, size - iconSize - 4) * reduction
+    }
+
+    func compactedSpacing(_ size: CGFloat) -> CGFloat {
+        let reduction = CGFloat(Settings.taskbarCompactness) / 100
+        return size - max(0, size - 2) * reduction
+    }
 
     /// Подпись кнопки: в сгруппированной кнопке XP и Vista — число окон перед названием.
     func caption(_ look: ButtonLook) -> String {
@@ -58,7 +69,7 @@ extension Skin {
     }
 
     func drawCaption(_ text: String, in rect: NSRect, color: NSColor, shadow: Bool) {
-        var attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
+        var attrs: [NSAttributedString.Key: Any] = [.font: windowLabelFont, .foregroundColor: color]
         if shadow {
             let s = NSShadow()
             s.shadowOffset = NSSize(width: 1, height: -1)
@@ -100,8 +111,8 @@ func verticalGradient(_ stops: [(NSColor, CGFloat)], in rect: NSRect, path: NSBe
 // MARK: - Windows 10
 
 struct Win10Skin: Skin {
-    var barHeight: CGFloat { Settings.smallButtons ? 30 : 40 }
-    var buttonWidth: CGFloat { Settings.smallButtons ? 40 : 48 }
+    var barHeight: CGFloat { compactedDimension(Settings.smallButtons ? 30 : 40) }
+    var buttonWidth: CGFloat { compactedDimension(Settings.smallButtons ? 40 : 48) }
     var iconSize: CGFloat { Settings.smallButtons ? 16 : 24 }
     var startWidth: CGFloat { buttonWidth }
     let labelsAlways = false
@@ -155,11 +166,12 @@ struct Win10Skin: Skin {
         if look.active || look.hovered || look.pressed {
             fill(box, hovered: look.hovered, pressed: look.pressed, active: look.active)
         }
-        let pad: CGFloat = Settings.smallButtons ? 6 : 10
+        let pad = compactedSpacing(Settings.smallButtons ? 6 : 10)
         drawIcon(look.icon, at: rect.minX + pad, in: rect)
-        let textX = rect.minX + pad + iconSize + 8
+        let textX = rect.minX + pad + iconSize + compactedSpacing(8)
         if rect.maxX - textX > 16 {
-            drawCaption(look.title, in: NSRect(x: textX, y: rect.minY, width: rect.maxX - textX - 6, height: rect.height),
+            drawCaption(look.title, in: NSRect(x: textX, y: rect.minY,
+                                               width: rect.maxX - textX - compactedSpacing(6), height: rect.height),
                         color: Theme.text, shadow: false)
         }
         if look.running {
@@ -202,8 +214,8 @@ struct Win10Skin: Skin {
 // MARK: - Windows XP (Luna, синяя)
 
 struct XPSkin: Skin {
-    let barHeight: CGFloat = 30
-    let buttonWidth: CGFloat = 24
+    var barHeight: CGFloat { compactedDimension(30) }
+    var buttonWidth: CGFloat { compactedDimension(24) }
     let iconSize: CGFloat = 16
     let startWidth: CGFloat = 100
     let labelsAlways = true
@@ -284,7 +296,11 @@ struct XPSkin: Skin {
             drawIcon(look.icon, at: rect.midX - iconSize / 2, in: rect)
             return
         }
-        let box = NSRect(x: rect.minX + 1, y: rect.minY + 2, width: rect.width - 2, height: rect.height - 5)
+        let horizontalInset = compactedSpacing(1)
+        let topInset = compactedSpacing(3)
+        let bottomInset = compactedSpacing(2)
+        let box = NSRect(x: rect.minX + horizontalInset, y: rect.minY + bottomInset,
+                         width: rect.width - horizontalInset * 2, height: rect.height - topInset - bottomInset)
         let path = NSBezierPath(roundedRect: box, xRadius: 3, yRadius: 3)
         let stops: [(UInt32, CGFloat)]
         if look.active || look.pressed {
@@ -298,9 +314,11 @@ struct XPSkin: Skin {
         NSColor(hex: look.active ? 0x113796 : 0x1F56C9).setStroke()
         path.lineWidth = 1
         path.stroke()
-        drawIcon(look.icon, at: box.minX + 5, in: box)
-        let textX = box.minX + 5 + iconSize + 5
-        var textWidth = box.maxX - textX - 4
+        let iconPadding = compactedSpacing(5)
+        let textGap = compactedSpacing(5)
+        drawIcon(look.icon, at: box.minX + iconPadding, in: box)
+        let textX = box.minX + iconPadding + iconSize + textGap
+        var textWidth = box.maxX - textX - compactedSpacing(4)
         if look.windows > 1 {
             // Треугольник: в сгруппированной кнопке — список окон.
             textWidth -= 10
@@ -314,7 +332,7 @@ struct XPSkin: Skin {
             tri.fill()
         }
         if textWidth > 10 {
-            let font = look.active ? Fonts.ui(11, weight: .bold) : self.font
+            let font = look.active ? Fonts.ui(CGFloat(Settings.windowLabelFontSize), weight: .bold) : windowLabelFont
             var attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.white]
             let shadow = NSShadow()
             shadow.shadowOffset = NSSize(width: 1, height: -1)
@@ -348,8 +366,8 @@ struct XPSkin: Skin {
 // MARK: - Windows Vista (Aero, чёрное стекло)
 
 struct VistaSkin: Skin {
-    let barHeight: CGFloat = 30
-    let buttonWidth: CGFloat = 26
+    var barHeight: CGFloat { compactedDimension(30) }
+    var buttonWidth: CGFloat { compactedDimension(26) }
     let iconSize: CGFloat = 16
     let startWidth: CGFloat = 50
     let labelsAlways = true
@@ -405,14 +423,19 @@ struct VistaSkin: Skin {
             drawIcon(look.icon, at: rect.midX - iconSize / 2, in: rect)
             return
         }
-        let box = NSRect(x: rect.minX + 1, y: rect.minY + 2, width: rect.width - 2, height: rect.height - 4)
+        let horizontalInset = compactedSpacing(1)
+        let verticalInset = compactedSpacing(2)
+        let box = NSRect(x: rect.minX + horizontalInset, y: rect.minY + verticalInset,
+                         width: rect.width - horizontalInset * 2, height: rect.height - verticalInset * 2)
         if look.active { glass(box, level: 0.36, tint: look.hovered) }
         else if look.hovered || look.pressed { glass(box, level: look.pressed ? 0.18 : 0.26, tint: true) }
         else { glass(box, level: 0.16, tint: false) }
-        drawIcon(look.icon, at: box.minX + 6, in: box)
-        let textX = box.minX + 6 + iconSize + 6
+        let padding = compactedSpacing(6)
+        drawIcon(look.icon, at: box.minX + padding, in: box)
+        let textX = box.minX + padding + iconSize + padding
         if box.maxX - textX > 10 {
-            drawCaption(caption(look), in: NSRect(x: textX, y: box.minY, width: box.maxX - textX - 5, height: box.height),
+            drawCaption(caption(look), in: NSRect(x: textX, y: box.minY,
+                                                  width: box.maxX - textX - compactedSpacing(5), height: box.height),
                         color: .white, shadow: true)
         }
     }
