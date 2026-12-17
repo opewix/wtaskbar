@@ -1,6 +1,6 @@
 import AppKit
 
-/// Окна над панелью задач: «Пуск» и календарь. Открыто не больше одного.
+/// Окна над панелью задач: «Пуск», календарь, громкость и сети. Открыто не больше одного.
 enum Flyouts {
     /// «Пуск» или календарь открылись либо закрылись.
     static let changed = Notification.Name("WTaskbarFlyoutsChanged")
@@ -21,10 +21,12 @@ enum Flyouts {
         StartMenu.shared.close()
         CalendarFlyout.shared.close()
         VolumeFlyout.shared.close()
+        NetworkFlyout.shared.close()
     }
 
     static var anyShown: Bool {
         StartMenu.shared.isShown || CalendarFlyout.shared.isShown || VolumeFlyout.shared.isShown
+            || NetworkFlyout.shared.isShown
     }
 }
 

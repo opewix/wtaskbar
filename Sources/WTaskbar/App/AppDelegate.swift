@@ -10,12 +10,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Snapshot.run(into: directory)
             return
         }
+        if let path = DumpNetwork.path {
+            DumpNetwork.run(into: path)
+            return
+        }
         ArrowCursor.enableInBackground()
         TaskbarModel.shared.start()
         WindowFitter.shared.start()
         AppCatalog.shared.refresh()
         Flyouts.trackMenus()
         Audio.startWatching()
+        NetworkStatus.startWatching()
         rebuildBars()
         NotificationCenter.default.addObserver(
             self, selector: #selector(rebuildBars),

@@ -12,7 +12,7 @@ layout indicator, clock with a calendar flyout and the “show desktop” strip.
 
 ![Taskbar](reference/taskbar.png)
 
-<img src="reference/start.png" width="420" alt="Start menu"> <img src="reference/calendar.png" width="240" alt="Calendar">
+<img src="reference/start.png" width="420" alt="Start menu"> <img src="reference/calendar.png" width="240" alt="Calendar"> <img src="reference/network.png" width="240" alt="Network flyout">
 
 ## Features
 
@@ -32,7 +32,14 @@ layout indicator, clock with a calendar flyout and the “show desktop” strip.
 - **Windows-style font:** Tahoma, which ships with macOS (Segoe UI is used instead if you have installed it yourself). Can be switched back to the macOS system font in Taskbar settings.
 - **Start menu** (click or ⌃Esc): alphabetical list of installed apps, type to search, Enter to
   launch, pinned tiles, Documents / Pictures / Settings, lock, sign out, sleep, restart, shut down.
-- **Notification area:** volume control (click for the slider, scroll over the speaker to change volume, right-click to pick the output device), keyboard layout (ENG / РУС, click to switch), clock and date, calendar flyout.
+- **Notification area:** network, volume control (click for the slider, scroll over the speaker to change volume, right-click to pick the output device), keyboard layout (ENG / РУС, click to switch), clock and date, calendar flyout.
+- **Network:** the icon shows how the Mac is connected — Wi-Fi with signal strength, a wired
+  connection, or no connection. Click it for the list of Wi-Fi networks, as in Windows 10: pick one
+  and press **Connect** (a saved network joins without asking, a new one asks for the security
+  key), **Disconnect** from the current one, switch Wi-Fi on and off with the tile at the bottom,
+  or open the macOS network settings. macOS reveals the names of nearby networks only to apps with
+  Location access; without it the list shows the current and the saved networks in range, and any
+  other network can still be joined by typing its name under **Other network…**.
 - **Show desktop** strip can be placed at the left or right edge, or follow the macOS display
   arrangement; **Task View** button opens Mission Control.
 - **Stays still when switching desktops**, like the Dock (uses a private macOS API; can be
@@ -67,8 +74,8 @@ into four tabs — Appearance, Taskbar, Buttons and notification area, System:
   combining, every window gets its own labeled button; labeled button width;
 - what clicking the active app does: minimize the window (default) / hide the app / nothing;
 - middle-click: open a new window (default) / close the window (or the group's windows);
-- search: hidden / icon / box; Task View button, keyboard layout indicator, date, seconds,
-  clock, Start button, “show desktop” strip;
+- search: hidden / icon / box; Task View button, network icon, volume control, keyboard layout
+  indicator, date, seconds, clock, Start button, “show desktop” strip;
 - “Show desktop” strip position: left / right / follow the macOS display layout; width: 2–20 pt;
 - multiple displays: taskbar on all displays, buttons on all taskbars / main taskbar and the one
   where the window is open / only where the window is open;

@@ -192,6 +192,8 @@ final class OptionsWindow: NSObject, NSWindowDelegate {
                                             Settings.showLanguage) { Settings.showLanguage = $0 })
         buttons.addArrangedSubview(checkbox(L.t("Показывать регулятор громкости", "Show the volume control"),
                                             Settings.showVolume) { Settings.showVolume = $0 })
+        buttons.addArrangedSubview(checkbox(L.t("Показывать значок сети", "Show the network icon"),
+                                            Settings.showNetwork) { Settings.showNetwork = $0 })
         buttons.addArrangedSubview(checkbox(L.t("Показывать часы", "Show the clock"),
                                             Settings.showClock) { Settings.showClock = $0 })
         buttons.addArrangedSubview(modern(checkbox(L.t("Показывать дату под часами", "Show the date under the clock"),

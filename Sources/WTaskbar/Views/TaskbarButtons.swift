@@ -9,6 +9,7 @@ final class StartButton: HoverButton {
         onClick = { [weak self] in
             CalendarFlyout.shared.close()
             VolumeFlyout.shared.close()
+            NetworkFlyout.shared.close()
             StartMenu.shared.toggle(on: self?.window?.screen)
         }
     }
@@ -28,6 +29,7 @@ final class SearchBoxButton: HoverButton {
         onClick = { [weak self] in
             CalendarFlyout.shared.close()
             VolumeFlyout.shared.close()
+            NetworkFlyout.shared.close()
             StartMenu.shared.show(on: self?.window?.screen)
         }
     }
@@ -233,6 +235,7 @@ final class VolumeButton: HoverButton {
             guard let self, let window = self.window else { return }
             StartMenu.shared.close()
             CalendarFlyout.shared.close()
+            NetworkFlyout.shared.close()
             let anchor = window.convertToScreen(self.convert(self.bounds, to: nil)).midX
             VolumeFlyout.shared.toggle(on: window.screen, anchorX: anchor)
         }
@@ -261,6 +264,48 @@ final class VolumeButton: HoverButton {
     }
 }
 
+/// Сеть в области уведомлений: веер Wi-Fi по силе сигнала, компьютер на кабеле или глобус
+/// с крестиком без подключения. Щелчок — список сетей, правый щелчок — выключатель Wi-Fi и параметры.
+final class NetworkButton: HoverButton {
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        closesFlyouts = false
+        onClick = { [weak self] in
+            StartMenu.shared.close()
+            CalendarFlyout.shared.close()
+            VolumeFlyout.shared.close()
+            NetworkFlyout.shared.toggle(on: self?.window?.screen)
+        }
+        menuProvider = { NetworkView.trayMenu() }
+        NotificationCenter.default.addObserver(self, selector: #selector(refresh), name: NetworkStatus.changed, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(refresh), name: Flyouts.changed, object: nil)
+        refresh()
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    @objc private func refresh() {
+        let state = NetworkStatus.state
+        let internet = state.online ? L.t("Доступ к Интернету", "Internet access") : L.t("Без доступа к Интернету", "No internet access")
+        if state.link == .wired {
+            toolTip = L.t("Сеть", "Network") + "\n" + internet
+        } else if state.wifiConnected {
+            toolTip = (state.wifiName ?? "Wi-Fi") + "\n" + internet
+        } else if state.hasWiFi && !state.wifiOn {
+            toolTip = L.t("Wi-Fi выключен", "Wi-Fi is turned off")
+        } else {
+            toolTip = L.t("Нет подключения", "Not connected")
+        }
+        needsDisplay = true
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let skin = Theme.skin
+        skin.drawTrayButton(bounds, hovered: hovered, pressed: pressed, active: NetworkFlyout.shared.isShown)
+        Glyphs.network(in: bounds, color: skin.trayText, state: NetworkStatus.state)
+    }
+}
+
 /// Часы: в Windows 10 — время и дата в две строки, в XP и Vista — только время. Щелчок — календарь.
 final class ClockButton: HoverButton {
     private let timeFormatter = DateFormatter()
@@ -275,6 +320,7 @@ final class ClockButton: HoverButton {
         onClick = { [weak self] in
             StartMenu.shared.close()
             VolumeFlyout.shared.close()
+            NetworkFlyout.shared.close()
             CalendarFlyout.shared.toggle(on: self?.window?.screen)
         }
         NotificationCenter.default.addObserver(self, selector: #selector(configure), name: Settings.changed, object: nil)

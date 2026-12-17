@@ -1,7 +1,7 @@
 import AppKit
 
 /// Раскладка панели слева направо: «Пуск», поиск, «Представление задач», программы —
-/// и справа область уведомлений: громкость, раскладка, часы; «Свернуть все окна» — у выбранного края.
+/// и справа область уведомлений: сеть, громкость, раскладка, часы; «Свернуть все окна» — у выбранного края.
 final class TaskbarView: NSView {
     private static let desktopButtonGap: CGFloat = 4
 
@@ -12,6 +12,7 @@ final class TaskbarView: NSView {
     private let taskViewButton = GlyphButton(glyph: Glyphs.taskView, tooltip: L.t("Представление задач", "Task View"))
     private let languageButton = LanguageButton()
     private let volumeButton = VolumeButton()
+    private let networkButton = NetworkButton()
     private let clockButton = ClockButton()
     private let desktopButton = ShowDesktopButton()
     private var taskButtons: [String: TaskButton] = [:]
@@ -50,7 +51,7 @@ final class TaskbarView: NSView {
     init(screen: NSScreen) {
         self.screen = screen
         super.init(frame: .zero)
-        for view in [startButton, searchBox, searchIcon, taskViewButton, volumeButton, languageButton, clockButton, desktopButton] as [NSView] {
+        for view in [startButton, searchBox, searchIcon, taskViewButton, networkButton, volumeButton, languageButton, clockButton, desktopButton] as [NSView] {
             addSubview(view)
         }
         taskViewButton.onClick = { Launcher.open(Launcher.missionControl) }
@@ -58,6 +59,7 @@ final class TaskbarView: NSView {
         searchIcon.onClick = { [weak self] in
             CalendarFlyout.shared.close()
             VolumeFlyout.shared.close()
+            NetworkFlyout.shared.close()
             StartMenu.shared.show(on: self?.window?.screen)
         }
 
@@ -147,6 +149,7 @@ final class TaskbarView: NSView {
         startButton.isHidden = !Settings.showStartButton
         languageButton.isHidden = !Settings.showLanguage
         volumeButton.isHidden = !Settings.showVolume
+        networkButton.isHidden = !Settings.showNetwork
         clockButton.isHidden = !Settings.showClock
         desktopButton.isHidden = !Settings.showDesktopButton
         subviews.forEach { $0.needsDisplay = true }
@@ -228,6 +231,7 @@ final class TaskbarView: NSView {
         if Settings.showClock { right -= clockButton.preferredWidth }
         if Settings.showLanguage { right -= Theme.skin.languageWidth }
         if Settings.showVolume { right -= Theme.skin.trayIconWidth }
+        if Settings.showNetwork { right -= Theme.skin.trayIconWidth }
         return right - 8
     }
 
@@ -246,7 +250,7 @@ final class TaskbarView: NSView {
             x += desktopButtonWidth + Self.desktopButtonGap
         }
 
-        // Справа налево: полоска «Свернуть все», часы, раскладка, громкость.
+        // Справа налево: полоска «Свернуть все», часы, раскладка, громкость, сеть.
         var right = bounds.width
         if Settings.showDesktopButton && !desktopOnLeft {
             desktopButton.frame = NSRect(x: right - desktopButtonWidth, y: 0, width: desktopButtonWidth, height: h)
@@ -265,6 +269,12 @@ final class TaskbarView: NSView {
         if Settings.showVolume {
             let width = Theme.skin.trayIconWidth
             volumeButton.frame = NSRect(x: right - width, y: 0, width: width, height: h)
+            right -= width
+        }
+        // Сеть — левее громкости, как в Windows.
+        if Settings.showNetwork {
+            let width = Theme.skin.trayIconWidth
+            networkButton.frame = NSRect(x: right - width, y: 0, width: width, height: h)
         }
 
         if Settings.showStartButton { place(startButton, Theme.skin.startWidth) }
@@ -395,7 +405,7 @@ final class TaskbarView: NSView {
     /// по пустому месту AppKit не отдаёт в `mouseDown` (кнопкам то же разрешено в `HoverButton`).
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    /// Закрывает «Пуск», календарь и громкость. Глобальный монитор щелчков их не видит —
+    /// Закрывает «Пуск», календарь, громкость и сети. Глобальный монитор щелчков их не видит —
     /// щелчок в своей же программе, — а панель не становится ключевой, так что окно не теряет фокус.
     override func mouseDown(with event: NSEvent) {
         Flyouts.closeAll()

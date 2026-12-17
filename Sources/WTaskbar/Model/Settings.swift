@@ -151,6 +151,11 @@ enum Settings {
         set { store(newValue, "showVolume") }
     }
 
+    static var showNetwork: Bool {
+        get { bool("showNetwork", default: true) }
+        set { store(newValue, "showNetwork") }
+    }
+
     static var showDate: Bool {
         get { bool("showDate", default: true) }
         set { store(newValue, "showDate") }

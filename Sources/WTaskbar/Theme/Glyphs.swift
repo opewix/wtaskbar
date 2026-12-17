@@ -77,6 +77,88 @@ enum Glyphs {
         }
     }
 
+    /// Сеть в области уведомлений: веер Wi-Fi по силе сигнала, компьютер на кабеле или глобус
+    /// с крестиком, когда подключения нет.
+    static func network(in rect: NSRect, color: NSColor, state: NetworkStatus.State, size: CGFloat = 16) {
+        if state.link == .wired {
+            wired(in: rect, color: color, size: size)
+        } else if state.wifiConnected {
+            wifi(in: rect, color: color, bars: state.bars, size: size)
+        } else {
+            offline(in: rect, color: color, size: size)
+        }
+    }
+
+    /// Веер Wi-Fi: точка и три дуги; деления сверх силы сигнала — блёклые.
+    static func wifi(in rect: NSRect, color: NSColor, bars: Int, size: CGFloat = 16) {
+        let u = size / 16
+        // В перевёрнутом виде «вверх» — это убывание y, а углы отсчитываются в другую сторону.
+        let flipped = NSGraphicsContext.current?.isFlipped == true
+        let up: CGFloat = flipped ? -1 : 1
+        let base = NSPoint(x: rect.midX, y: rect.midY - 5.5 * u * up)
+        let faded = color.withAlphaComponent(color.alphaComponent * 0.3)
+        (bars >= 1 ? color : faded).setFill()
+        NSBezierPath(ovalIn: NSRect(x: base.x - 1.4 * u, y: base.y - 1.4 * u, width: 2.8 * u, height: 2.8 * u)).fill()
+        for ring in 0..<3 {
+            let arc = NSBezierPath()
+            arc.appendArc(withCenter: base, radius: (4.5 + CGFloat(ring) * 3.5) * u,
+                          startAngle: flipped ? 225 : 45, endAngle: flipped ? 315 : 135)
+            arc.lineWidth = 1.6 * u
+            arc.lineCapStyle = .round
+            (bars >= ring + 2 ? color : faded).setStroke()
+            arc.stroke()
+        }
+    }
+
+    /// Проводная сеть: монитор на подставке.
+    static func wired(in rect: NSRect, color: NSColor, size: CGFloat = 16) {
+        let u = size / 16
+        let up: CGFloat = NSGraphicsContext.current?.isFlipped == true ? -1 : 1
+        color.setStroke()
+        let top = rect.midY + 6 * u * up
+        let bottom = rect.midY - 2 * u * up
+        let screen = NSBezierPath(rect: NSRect(x: rect.midX - 6.5 * u, y: min(top, bottom), width: 13 * u, height: 8 * u))
+        screen.lineWidth = 1.3 * u
+        screen.lineJoinStyle = .round
+        screen.stroke()
+        let stand = NSBezierPath()
+        stand.move(to: NSPoint(x: rect.midX, y: bottom))
+        stand.line(to: NSPoint(x: rect.midX, y: rect.midY - 5 * u * up))
+        stand.move(to: NSPoint(x: rect.midX - 4 * u, y: rect.midY - 5 * u * up))
+        stand.line(to: NSPoint(x: rect.midX + 4 * u, y: rect.midY - 5 * u * up))
+        stand.lineWidth = 1.3 * u
+        stand.lineCapStyle = .round
+        stand.stroke()
+    }
+
+    /// Нет подключения: глобус и крестик в нижнем правом углу.
+    static func offline(in rect: NSRect, color: NSColor, size: CGFloat = 16) {
+        let u = size / 16
+        let up: CGFloat = NSGraphicsContext.current?.isFlipped == true ? -1 : 1
+        let center = NSPoint(x: rect.midX - 1.5 * u, y: rect.midY + 1.5 * u * up)
+        let radius = 5.5 * u
+        color.withAlphaComponent(color.alphaComponent * 0.75).setStroke()
+        let globe = NSBezierPath(ovalIn: NSRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
+        globe.lineWidth = 1.1 * u
+        globe.stroke()
+        let lines = NSBezierPath(ovalIn: NSRect(x: center.x - radius * 0.42, y: center.y - radius, width: radius * 0.84, height: radius * 2))
+        lines.move(to: NSPoint(x: center.x - radius, y: center.y))
+        lines.line(to: NSPoint(x: center.x + radius, y: center.y))
+        lines.lineWidth = 0.9 * u
+        lines.stroke()
+        color.setStroke()
+        let mark = NSPoint(x: rect.midX + 5.5 * u, y: rect.midY - 5 * u * up)
+        let d = 2.2 * u
+        let cross = NSBezierPath()
+        cross.move(to: NSPoint(x: mark.x - d, y: mark.y - d))
+        cross.line(to: NSPoint(x: mark.x + d, y: mark.y + d))
+        cross.move(to: NSPoint(x: mark.x - d, y: mark.y + d))
+        cross.line(to: NSPoint(x: mark.x + d, y: mark.y - d))
+        cross.lineWidth = 1.5 * u
+        cross.lineCapStyle = .round
+        cross.stroke()
+    }
+
     /// «Представление задач»: окно в центре и края соседних по бокам.
     static func taskView(in rect: NSRect, color: NSColor) {
         color.setStroke()
